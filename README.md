@@ -23,6 +23,7 @@ go install github.com/carabiner-dev/policyctl@latest
 | `test` | Run policy tests from a `.ptests.yaml` file |
 | `doc` | Generate documentation for a policy, set or group |
 | `doc index` | Generate an index of policy materials |
+| `index build` | Build the searchable index of a policy collection and push it to an OCI registry |
 
 Run `policyctl <command> --help` for the flags of each command.
 
@@ -111,6 +112,40 @@ README carry its own title, an introduction and text within each section
 that survive regeneration. A section that gains entries but has no markers
 yet is appended at the end. `--title` names a newly created index (default
 *Policy index*). HTML output is always rendered from scratch.
+
+## Indexing a policy collection
+
+`policyctl index build` catalogs the policies, policy sets and policy groups
+of a collection, usually a git repository, into an index applications can
+search without fetching and parsing each file: by the predicate types a
+material evaluates, the framework controls it checks or the words in its
+name and description.
+
+```console
+policyctl index build -o index.json                 # the collection in the working directory
+policyctl index build --exclude 'wip/*' ../policies # another directory, leaving files out
+policyctl index build --sign --push ghcr.io/org/policies/index
+```
+
+Every `.json` and `.hjson` file under the directory is read, except those in
+directories named `testdata` or starting with a dot or an underscore and
+those matching an `--exclude` pattern. A material that exists as both
+`NAME.hjson` and `NAME.json` is indexed once, as the `.json` file. Sets and
+groups are indexed compiled, so their entries cover the policies they pull
+in.
+
+The directory is expected to be the root of a git repository. The index
+describes the commit checked out: it is written as an in-toto statement
+about that commit (`https://policylabs.dev/ampel/policyindex/v0`) and the
+location of every material is pinned to it. `--repo-url` names the
+repository when it should not be read from the `origin` remote, `--sign`
+signs the statement with sigstore and `--bare` writes the index alone.
+
+`--push` stores the index in an OCI registry as an artifact, not an image,
+tagged with the commit and, when the commit is the head of the default
+branch, with `latest`. Naming a tag (`--push ghcr.io/org/policies/index:test`)
+pushes only that one. Pushing is refused while policy files have changes
+that are not committed.
 
 ## License
 
