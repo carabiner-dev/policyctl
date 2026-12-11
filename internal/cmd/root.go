@@ -45,6 +45,7 @@ func New() *cobra.Command {
 	addTest(rootCmd)
 	addDoc(rootCmd)
 	addCreate(rootCmd)
+	addIndex(rootCmd)
 	rootCmd.AddCommand(version.WithFont("doom"))
 	return rootCmd
 }
