@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/TylerBrock/colorjson v0.0.0-20200706003622-8a50f05110d2
 	github.com/carabiner-dev/command v0.3.5
-	github.com/carabiner-dev/termtable v1.1.1
+	github.com/carabiner-dev/termtable v1.1.3
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/fatih/color v1.19.0
 	github.com/go-git/go-git/v5 v5.19.4

@@ -173,9 +173,11 @@ policyctl index show slsa-builder-id                       # everything about on
 
 `--format` writes the results as a `table`, as `json` or as `uri`: the
 locator of each material pinned to the indexed commit, to reference it from
-a policy set. `index show` takes an ID or a path and prints what is needed
-to use the material: the predicate types it evaluates, the context values it
-reads, what it pulls in and what uses it.
+a policy set. The table fits the terminal, shortening names and paths that
+do not; written to a pipe or a file it is whole. `index show` takes an ID
+or a path and prints what is needed to use the material: the predicate
+types it evaluates, the context values it reads, what it pulls in and what
+uses it.
 
 Both commands read the index of the community policies by default
 (`ghcr.io/policylabs/policies/index:latest`), and only when it is signed by
