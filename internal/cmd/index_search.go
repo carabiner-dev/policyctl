@@ -13,7 +13,6 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/carabiner-dev/termtable"
 	"github.com/policylabs/attestation"
@@ -354,22 +353,21 @@ func entryLocator(e *api.IndexEntry) string {
 
 // writeEntriesTable lists entries in a table, a line per entry. termtable
 // sizes it to the terminal and shortens the names and the paths that do
-// not fit; the kinds and the IDs are always whole. A width other than zero
-// sets the width of the table instead.
+// not fit; the kinds and the IDs are always whole. Written to a pipe or a
+// file nothing is shortened. A width other than zero sets the width of the
+// table instead.
 func writeEntriesTable(w io.Writer, entries []*api.IndexEntry, width int) error {
 	if len(entries) == 0 {
 		_, err := fmt.Fprintln(w, "No policy materials found.")
 		return err
 	}
 
-	tableOpts := []termtable.TableOption{
-		termtable.WithTableStyle("border: none"),
-		termtable.WithMaxWidthPercent(100),
-	}
+	// Up to the whole terminal, or the width asked for.
+	size := termtable.WithMaxWidthPercent(100)
 	if width > 0 {
-		tableOpts = append(tableOpts, termtable.WithTargetWidth(width), termtable.WithMaxWidth(width))
+		size = termtable.WithTargetWidth(width)
 	}
-	t := termtable.NewTable(tableOpts...)
+	t := termtable.NewTable(termtable.WithTableStyle("border: none"), size)
 
 	header := t.AddHeader(termtable.WithRowBorderBottom(termtable.BorderEdgeSolid))
 	for _, title := range []string{"KIND", "ID", "NAME", "PATH"} {
@@ -377,30 +375,28 @@ func writeEntriesTable(w io.Writer, entries []*api.IndexEntry, width int) error 
 	}
 
 	// Cells are single lines that termtable shortens when the table does
-	// not fit. The widest kind, ID, name and path are the hints it sizes
-	// the columns with.
-	widest := make([]int, 4)
+	// not fit the terminal.
+	var kindWidth, idWidth int
 	for _, e := range entries {
-		cells := []string{kindName(e.GetKind()), e.GetId(), e.GetName(), e.GetPath()}
+		kind := kindName(e.GetKind())
+		kindWidth = max(kindWidth, termtable.DisplayWidth(kind))
+		idWidth = max(idWidth, termtable.DisplayWidth(e.GetId()))
+
 		row := t.AddRow()
-		for i, content := range cells {
-			widest[i] = max(widest[i], utf8.RuneCountInString(content))
-			opts := []termtable.CellOption{termtable.WithContent(content), termtable.WithSingleLine()}
-			if i == 3 {
-				// A path is told apart by its ends: the directory and the file
-				opts = append(opts, termtable.WithTrimPosition(termtable.TrimMiddle))
-			}
-			row.AddCell(opts...)
-		}
+		row.AddCell(termtable.WithContent(kind), termtable.WithSingleLine())
+		row.AddCell(termtable.WithContent(e.GetId()), termtable.WithSingleLine())
+		row.AddCell(termtable.WithContent(e.GetName()), termtable.WithSingleLine())
+		// A path is told apart by its ends: the directory and the file
+		row.AddCell(
+			termtable.WithContent(e.GetPath()), termtable.WithSingleLine(),
+			termtable.WithTrimPosition(termtable.TrimMiddle),
+		)
 	}
 
 	// The kind and the ID are what a result is picked by: never
-	// shortened. The name and the path share the rest in proportion to
-	// what each needs.
-	t.Column(0).SetMin(widest[0]).SetWeight(0)
-	t.Column(1).SetMin(widest[1]).SetWeight(0)
-	t.Column(2).SetWeight(float64(widest[2]))
-	t.Column(3).SetWeight(float64(widest[3]))
+	// shortened. The name and the path give way.
+	t.Column(0).SetMin(kindWidth)
+	t.Column(1).SetMin(idWidth)
 
 	_, err := t.WriteTo(w)
 	return err
