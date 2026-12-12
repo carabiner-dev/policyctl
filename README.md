@@ -24,6 +24,7 @@ go install github.com/carabiner-dev/policyctl@latest
 | `doc` | Generate documentation for a policy, set or group |
 | `doc index` | Generate an index of policy materials |
 | `index build` | Build the searchable index of a policy collection and push it to an OCI registry |
+| `index search` / `index show` | Search the index of a policy collection, and show what it says about one material |
 
 Run `policyctl <command> --help` for the flags of each command.
 
@@ -146,6 +147,42 @@ tagged with the commit and, when the commit is the head of the default
 branch, with `latest`. Naming a tag (`--push ghcr.io/org/policies/index:test`)
 pushes only that one. Pushing is refused while policy files have changes
 that are not committed.
+
+## Searching for policies
+
+`policyctl index search` looks policies, policy sets and policy groups up in
+the index of a collection. Words are searched in the ID, name, description,
+path and tenet titles of each material; flags narrow the results further.
+
+```console
+policyctl index search sbom author
+policyctl index search --attestation scan.intoto.json     # what can evaluate this attestation?
+policyctl index search --kind policy --type https://slsa.dev/provenance/v1
+policyctl index search --control OSPS-VM --format uri      # locators, one per line
+policyctl index show slsa-builder-id                       # everything about one material
+```
+
+| Flag | Selects materials |
+|------|-------------------|
+| `-t, --type` | evaluating predicates of a type an attestation carries. Versions match as in-toto has them: `results@v1.6.7` finds what asks for `results@v1`. `--exact-types` requires identical strings |
+| `-a, --attestation` | evaluating the predicate types of the attestation files given |
+| `-k, --kind` | of a kind: `policy`, `set` or `group` |
+| `-f, --framework` | checking controls of a framework, by its ID |
+| `-c, --control` | checking a control, by its label or the start of it: `OSPS-AC-03`, `OSPS-AC` |
+| `--signed` | that are signed |
+
+`--format` writes the results as a `table`, as `json` or as `uri`: the
+locator of each material pinned to the indexed commit, to reference it from
+a policy set. `index show` takes an ID or a path and prints what is needed
+to use the material: the predicate types it evaluates, the context values it
+reads, what it pulls in and what uses it.
+
+Both commands read the index of the community policies by default
+(`ghcr.io/policylabs/policies/index:latest`), and only when it is signed by
+the workflow that publishes it. `--index` names another index, as an OCI
+reference or a file, and `--signer` the identities allowed to have signed
+it. The signature of a signed index is always verified, and who signed it
+is printed with the commit and date the index describes.
 
 ## License
 
