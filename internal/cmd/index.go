@@ -69,6 +69,8 @@ func addIndex(parentCmd *cobra.Command) {
 		Use:   "index",
 	}
 	addIndexBuild(indexCmd)
+	addIndexSearch(indexCmd)
+	addIndexShow(indexCmd)
 	parentCmd.AddCommand(indexCmd)
 }
 
