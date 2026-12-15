@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"sort"
 	"strings"
 
@@ -19,48 +18,13 @@ import (
 	"github.com/policylabs/collector/envelope"
 	api "github.com/policylabs/policy/api/v1"
 	"github.com/policylabs/policy/index"
-	"github.com/policylabs/policy/options"
-	sapi "github.com/policylabs/signer/api/v1"
 	"github.com/spf13/cobra"
 )
 
 const (
-	// communityIndexRepository is where the index of the community
-	// policies is published and communityIndex the reference read by
-	// default.
-	communityIndexRepository = "ghcr.io/policylabs/policies/index"
-	communityIndex           = communityIndexRepository + ":" + index.TagLatest
-
-	// communityIndexSigner is the identity of the workflow publishing the
-	// index of the community policies. Its index is only read when signed
-	// by it.
-	communityIndexSigner = "sigstore::https://token.actions.githubusercontent.com::https://github.com/policylabs/policies/.github/workflows/index.yaml@refs/heads/main"
-
 	formatTable = "table"
 	formatURI   = "uri"
-
-	kindPolicy = "policy"
-	kindSet    = "set"
-	kindGroup  = "group"
 )
-
-// materialKinds maps the kinds named in the command line to those of the
-// index.
-var materialKinds = map[string]api.MaterialKind{
-	kindPolicy: api.MaterialKind_MATERIAL_KIND_POLICY,
-	kindSet:    api.MaterialKind_MATERIAL_KIND_POLICY_SET,
-	kindGroup:  api.MaterialKind_MATERIAL_KIND_POLICY_GROUP,
-}
-
-// kindName returns the name of a kind of material in the command line.
-func kindName(kind api.MaterialKind) string {
-	for name, k := range materialKinds {
-		if k == kind {
-			return name
-		}
-	}
-	return "unknown"
-}
 
 // indexSourceOptions choose the index a command reads and who is trusted
 // to have signed it.
@@ -71,84 +35,24 @@ type indexSourceOptions struct {
 
 func (o *indexSourceOptions) AddFlags(cmd *cobra.Command) {
 	cmd.Flags().StringVar(
-		&o.index, "index", communityIndex, "index to read: an OCI reference or a file",
+		&o.index, "index", index.CommunityReference, "index to read: an OCI reference or a file",
 	)
 	cmd.Flags().StringArrayVar(
 		&o.signers, "signer", nil, "identity allowed to have signed the index (repeatable). The index of the community policies is always required to be signed by its publisher",
 	)
 }
 
-// allowedSigners returns the identities the index has to be signed by: the
-// ones in the options or, for the index of the community policies, its
-// publisher.
-func (o *indexSourceOptions) allowedSigners() []string {
-	if len(o.signers) > 0 {
-		return o.signers
-	}
-	if o.index == communityIndexRepository ||
-		strings.HasPrefix(o.index, communityIndexRepository+":") ||
-		strings.HasPrefix(o.index, communityIndexRepository+"@") {
-		return []string{communityIndexSigner}
-	}
-	return nil
-}
-
 // open reads the index, from a file when the option names one and from a
 // registry otherwise, and reports on stderr what it describes and who
-// signed it.
+// signed it. The index of the community policies has to be signed by its
+// publisher, unless the options name other signers.
 func (o *indexSourceOptions) open(ctx context.Context, stderr io.Writer) (*api.Index, error) {
-	var parseOpts []options.OptFn
-	if signers := o.allowedSigners(); len(signers) > 0 {
-		parseOpts = append(parseOpts, options.WithIdentityString(signers...))
-	}
-
-	var idx *api.Index
-	var verification attestation.Verification
-	data, err := os.ReadFile(o.index)
-	switch {
-	case err == nil:
-		idx, verification, err = index.Parse(data, parseOpts...)
-	case errors.Is(err, os.ErrNotExist):
-		idx, verification, err = index.Open(ctx, o.index, nil, parseOpts...)
-	}
+	idx, verification, err := index.Read(ctx, o.index, &index.ReadOptions{Signers: o.signers})
 	if err != nil {
-		return nil, fmt.Errorf("reading index %s: %w", o.index, err)
+		return nil, err
 	}
-
-	fmt.Fprintln(stderr, indexSummary(idx, verification)) //nolint:errcheck // a status line
+	fmt.Fprintln(stderr, index.Summary(idx, verification)) //nolint:errcheck // a status line
 	return idx, nil
-}
-
-// indexSummary describes an index in a line: where it comes from, how many
-// materials it has and who signed it.
-func indexSummary(idx *api.Index, verification attestation.Verification) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "index of %d policy materials", len(idx.GetEntries()))
-	if uri := idx.GetSource().GetUri(); uri != "" {
-		fmt.Fprintf(&b, " from %s", strings.TrimPrefix(uri, locatorPrefix))
-	}
-	if commit := idx.GetSource().GetDigest()["gitCommit"]; commit != "" {
-		fmt.Fprintf(&b, " at %.12s", commit)
-	}
-	if idx.GetDate() != nil {
-		fmt.Fprintf(&b, " (%s)", idx.GetDate().AsTime().Format("2006-01-02"))
-	}
-
-	signers := []string{}
-	if v, ok := verification.(*sapi.Verification); ok {
-		for _, id := range v.GetSignature().GetIdentities() {
-			signers = append(signers, id.Spec())
-		}
-	}
-	switch {
-	case verification == nil:
-		b.WriteString(", not signed")
-	case len(signers) == 0:
-		b.WriteString(", signed")
-	default:
-		fmt.Fprintf(&b, ", signed by %s", strings.Join(signers, ", "))
-	}
-	return b.String()
 }
 
 type indexSearchOptions struct {
@@ -166,8 +70,8 @@ type indexSearchOptions struct {
 func (o *indexSearchOptions) Validate() error {
 	errs := []error{}
 	for _, k := range o.kinds {
-		if _, ok := materialKinds[k]; !ok {
-			errs = append(errs, fmt.Errorf("unknown kind %q (use %s, %s or %s)", k, kindPolicy, kindSet, kindGroup))
+		if _, ok := index.KindByName(k); !ok {
+			errs = append(errs, fmt.Errorf("unknown kind %q (use %s, %s or %s)", k, index.KindPolicy, index.KindSet, index.KindGroup))
 		}
 	}
 	switch o.format {
@@ -190,7 +94,7 @@ func (o *indexSearchOptions) AddFlags(cmd *cobra.Command) {
 		&o.attestations, "attestation", "a", nil, "attestation file to take predicate types from (repeatable)",
 	)
 	cmd.Flags().StringArrayVarP(
-		&o.kinds, "kind", "k", nil, fmt.Sprintf("kind of material: %s, %s or %s (repeatable)", kindPolicy, kindSet, kindGroup),
+		&o.kinds, "kind", "k", nil, fmt.Sprintf("kind of material: %s, %s or %s (repeatable)", index.KindPolicy, index.KindSet, index.KindGroup),
 	)
 	cmd.Flags().StringArrayVarP(
 		&o.frameworks, "framework", "f", nil, "framework the material checks controls of, by ID (repeatable)",
@@ -218,7 +122,7 @@ of the words given in their ID, name, description, path or tenet titles and
 meet every flag set. Without words or flags it lists everything.
 
 The index of the community policies is read by default
-(` + communityIndex + `), and only when signed by the
+(` + index.CommunityReference + `), and only when signed by the
 workflow that publishes it. --index names another one, in a registry or in a
 file, and --signer the identities allowed to have signed it.
 `,
@@ -258,16 +162,13 @@ func runIndexSearch(ctx context.Context, opts *indexSearchOptions, words []strin
 	}
 
 	found := index.Search(idx, query)
-	if len(opts.controls) > 0 {
-		found = filterByControl(found, opts.controls)
-	}
 
 	switch opts.format {
 	case formatJSON:
 		return writeEntriesJSON(stdout, found)
 	case formatURI:
 		for _, e := range found {
-			if _, err := fmt.Fprintln(stdout, entryLocator(e)); err != nil {
+			if _, err := fmt.Fprintln(stdout, index.Locator(e)); err != nil {
 				return err
 			}
 		}
@@ -280,12 +181,14 @@ func runIndexSearch(ctx context.Context, opts *indexSearchOptions, words []strin
 // query builds the index query of the options and the words to search.
 func (o *indexSearchOptions) query(words []string) (*index.Query, error) {
 	q := &index.Query{
-		Text:       strings.Join(words, " "),
-		ExactTypes: o.exactTypes,
-		Frameworks: o.frameworks,
+		Text:          strings.Join(words, " "),
+		ExactTypes:    o.exactTypes,
+		Frameworks:    o.frameworks,
+		ControlLabels: o.controls,
 	}
 	for _, k := range o.kinds {
-		q.Kinds = append(q.Kinds, materialKinds[k])
+		kind, _ := index.KindByName(k) // Validate refuses the others
+		q.Kinds = append(q.Kinds, kind)
 	}
 	for _, t := range o.types {
 		q.PredicateTypes = append(q.PredicateTypes, attestation.PredicateType(t))
@@ -311,44 +214,6 @@ func (o *indexSearchOptions) query(words []string) (*index.Query, error) {
 		}
 	}
 	return q, nil
-}
-
-// filterByControl keeps the entries checking a control whose label is one
-// of those given or starts with one of them, up to a separator: OSPS-AC
-// selects OSPS-AC-03. Case is not significant.
-func filterByControl(entries []*api.IndexEntry, labels []string) []*api.IndexEntry {
-	kept := []*api.IndexEntry{}
-	for _, e := range entries {
-		if entryHasControl(e, labels) {
-			kept = append(kept, e)
-		}
-	}
-	return kept
-}
-
-func entryHasControl(e *api.IndexEntry, labels []string) bool {
-	for _, c := range e.GetControls() {
-		label := strings.ToLower(c.Label())
-		if label == "" {
-			continue
-		}
-		for _, want := range labels {
-			want = strings.ToLower(strings.TrimSuffix(want, "-"))
-			if want != "" && (label == want || strings.HasPrefix(label, want+"-")) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// entryLocator returns where to fetch the material of an entry from: its
-// pinned locator or, in an index without a source, its path.
-func entryLocator(e *api.IndexEntry) string {
-	if uri := e.GetLocation().GetUri(); uri != "" {
-		return uri
-	}
-	return e.GetPath()
 }
 
 // writeEntriesTable lists entries in a table, a line per entry. termtable
@@ -378,7 +243,7 @@ func writeEntriesTable(w io.Writer, entries []*api.IndexEntry, width int) error 
 	// not fit the terminal.
 	var kindWidth, idWidth int
 	for _, e := range entries {
-		kind := kindName(e.GetKind())
+		kind := index.KindName(e.GetKind())
 		kindWidth = max(kindWidth, termtable.DisplayWidth(kind))
 		idWidth = max(idWidth, termtable.DisplayWidth(e.GetId()))
 
@@ -533,7 +398,7 @@ func entryText(e *api.IndexEntry) string {
 	}
 
 	field("ID", e.GetId())
-	field("Kind", kindName(e.GetKind()))
+	field("Kind", index.KindName(e.GetKind()))
 	field("Name", e.GetName())
 	if e.GetVersion() != 0 {
 		field("Version", fmt.Sprintf("%d", e.GetVersion()))
