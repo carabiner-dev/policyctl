@@ -6,9 +6,12 @@ package cmd
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"os"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/policylabs/policy"
@@ -30,11 +33,19 @@ look up updates for every external reference, and patch the matching
 policy source files in place.
 
 Only filesystem locations are supported: remote (VCS locator) locations
-will be skipped.
+are skipped.
 
-By default, the available updates are displayed as a table and the user
-is asked to confirm before anything is written. Use --force to skip the
-prompt and apply updates directly.
+The available updates are displayed with what changes in each policy, and
+the user is asked to confirm before anything is written. Use --force to
+skip the prompt and apply updates directly.
+
+A policy compiled from a repository is replaced with what the new version
+of its source compiles to. It is left as it is, with an error, when it is
+signed or when it is not what its source compiled to, as it would lose its
+signature or what was edited in it.
+
+A reference that cannot be checked does not keep the others from being
+updated. It is reported and the command exits with an error.
 
 When --from-json is provided, updates are read from the given plan file
 instead of being computed from scratch. The plan file is the JSON
@@ -50,29 +61,30 @@ the strings that actually changed.`,
 		PersistentPreRunE: initLogging,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cmd.SilenceUsage = true
-			u := policy.NewUpdater()
-
-			var (
-				applied map[string][]*policy.RefUpdate
-				err     error
-			)
 			switch {
 			case fromJSON != "":
 				if len(args) > 0 {
 					return fmt.Errorf("--from-json cannot be combined with positional locations")
 				}
-				applied, err = runFromJSON(u, fromJSON, force)
-			default:
-				if len(args) == 0 {
-					return fmt.Errorf("at least one location is required (or use --from-json)")
+				updates, err := loadPlanFile(fromJSON)
+				if err != nil {
+					return err
 				}
-				applied, err = runFromLocations(u, args, force)
+				return applyUpdates(cmd, updates, force)
+			case len(args) == 0:
+				return fmt.Errorf("at least one location is required (or use --from-json)")
 			}
+
+			locations := localLocations(cmd.ErrOrStderr(), args)
+			if len(locations) == 0 {
+				return errors.New("no files or directories to update")
+			}
+			updates, unchecked, err := checkUpdates(policy.NewUpdater(), locations)
 			if err != nil {
 				return err
 			}
-			reportApplied(applied)
-			return nil
+			printUnchecked(cmd.ErrOrStderr(), unchecked)
+			return errors.Join(applyUpdates(cmd, updates, force), uncheckedError(unchecked))
 		},
 	}
 	updateCmd.Flags().StringVar(
@@ -81,71 +93,49 @@ the strings that actually changed.`,
 	)
 	updateCmd.Flags().BoolVar(
 		&force, "force", false,
-		"skip the confirmation prompt and apply updates directly",
+		"skip the confirmation prompt",
 	)
 	parentCmd.AddCommand(updateCmd)
 }
 
-// runFromLocations handles the default path: check for updates, show
-// them, ask for confirmation, then apply. When force is set, skips both
-// the table and the prompt and delegates to Updater.Update.
-func runFromLocations(u *policy.Updater, args []string, force bool) (map[string][]*policy.RefUpdate, error) {
-	if force {
-		return u.Update(args...)
+// localLocations returns the locations that are files or directories. The
+// rest cannot be patched and are skipped.
+func localLocations(errOut io.Writer, locations []string) []string {
+	local := make([]string, 0, len(locations))
+	for _, l := range locations {
+		if _, err := os.Stat(l); err != nil {
+			fmt.Fprintf(errOut, "skipping %s: not a file or directory\n", l) //nolint:errcheck // not actionable
+			continue
+		}
+		local = append(local, l)
 	}
-
-	updates, err := u.CheckUpdates(args...)
-	if err != nil {
-		return nil, err
-	}
-	if len(updates) == 0 {
-		fmt.Fprintln(os.Stderr, "no policy references have updates available")
-		return nil, nil
-	}
-	printUpdatesTable(os.Stdout, updates)
-	if !confirm("Apply these updates?") {
-		fmt.Fprintln(os.Stderr, "aborted; no files were modified")
-		return nil, nil
-	}
-	return u.ApplyUpdates(updates)
+	return local
 }
 
-// runFromJSON handles the --from-json path: decode the plan, show it,
-// optionally prompt, then apply.
-func runFromJSON(u *policy.Updater, path string, force bool) (map[string][]*policy.RefUpdate, error) {
-	updates, err := loadPlanFile(path)
-	if err != nil {
-		return nil, err
-	}
+// applyUpdates shows the updates and patches the files, once the user
+// confirms it unless force is set.
+func applyUpdates(cmd *cobra.Command, updates map[string][]*policy.RefUpdate, force bool) error {
 	if len(updates) == 0 {
-		fmt.Fprintln(os.Stderr, "plan file contains no updates to apply")
-		return nil, nil
+		fmt.Fprintln(cmd.ErrOrStderr(), "no policy references have updates available") //nolint:errcheck // not actionable
+		return nil
 	}
-	if !force {
-		printUpdatesTable(os.Stdout, updates)
-		if !confirm("Apply these updates?") {
-			fmt.Fprintln(os.Stderr, "aborted; no files were modified")
-			return nil, nil
-		}
+	printUpdatesTable(cmd.OutOrStdout(), updates)
+	if !force && !confirm("Apply these updates?") {
+		fmt.Fprintln(cmd.ErrOrStderr(), "aborted; no files were modified") //nolint:errcheck // not actionable
+		return nil
 	}
-	return u.ApplyUpdates(updates)
+	applied, err := policy.NewUpdater().ApplyUpdates(updates)
+	reportApplied(cmd.OutOrStdout(), applied)
+	return err
 }
 
-func reportApplied(applied map[string][]*policy.RefUpdate) {
-	if len(applied) == 0 {
-		fmt.Fprintln(os.Stderr, "no policy references needed updating")
-		return
-	}
-	files := make([]string, 0, len(applied))
-	for f := range applied {
-		files = append(files, f)
-	}
-	sort.Strings(files)
-	for _, f := range files {
-		fmt.Fprintf(os.Stdout, "updated %s (%d reference(s))\n", f, len(applied[f])) //nolint:errcheck // stdout write errors are not actionable here
-		for _, r := range applied[f] {
-			fmt.Fprintf(os.Stdout, "  - %s\n", r.Old.GetLocation().GetUri()) //nolint:errcheck // stdout write errors are not actionable here
+func reportApplied(out io.Writer, applied map[string][]*policy.RefUpdate) {
+	for _, f := range slices.Sorted(maps.Keys(applied)) {
+		what := fmt.Sprintf("%d reference(s)", len(applied[f]))
+		if applied[f][0].Compiled {
+			what = "compiled again from its source"
 		}
+		fmt.Fprintf(out, "updated %s (%s)\n", f, what) //nolint:errcheck // not actionable
 	}
 }
 
@@ -185,7 +175,7 @@ func loadPlanFile(path string) (map[string][]*policy.RefUpdate, error) {
 			if err := protojson.Unmarshal(e.New, newRef); err != nil {
 				return nil, fmt.Errorf("decoding new ref %d for %s: %w", i, file, err)
 			}
-			refs = append(refs, &policy.RefUpdate{Old: oldRef, New: newRef})
+			refs = append(refs, &policy.RefUpdate{Old: oldRef, New: newRef, Compiled: e.Compiled, Changes: e.Changes})
 		}
 		out[file] = refs
 	}

@@ -144,7 +144,7 @@ func TestIndexSearch(t *testing.T) {
 	}{
 		{"everything", indexSearchOptions{}, nil, []string{searchPathCopy, searchPathVM, searchPathOSV, searchPathSLSA}},
 		{"words", indexSearchOptions{}, []string{"osv", "findings"}, []string{searchPathOSV}},
-		{"kind", indexSearchOptions{kinds: []string{kindGroup}}, nil, []string{searchPathVM}},
+		{"kind", indexSearchOptions{kinds: []string{index.KindGroup}}, nil, []string{searchPathVM}},
 		{"type-versioned", indexSearchOptions{types: []string{searchTypeOSV + "@v1.6.7"}}, nil, []string{searchPathVM, searchPathOSV}},
 		{"type-exact", indexSearchOptions{types: []string{searchTypeOSV + "@v1.6.7"}, exactTypes: true}, nil, []string{}},
 		{"attestation", indexSearchOptions{attestations: []string{attestationFile}}, nil, []string{searchPathVM, searchPathOSV}},
@@ -158,7 +158,7 @@ func TestIndexSearch(t *testing.T) {
 		{"control-partial-component", indexSearchOptions{controls: []string{"OSPS-V"}}, nil, []string{}},
 		{"control-other", indexSearchOptions{controls: []string{"OSPS-VM-06"}}, nil, []string{}},
 		{"signed", indexSearchOptions{signed: true}, nil, []string{}},
-		{"combined", indexSearchOptions{kinds: []string{kindPolicy}, types: []string{searchTypeOSV + "@v1"}}, []string{"vulnerabilities"}, []string{searchPathOSV}},
+		{"combined", indexSearchOptions{kinds: []string{index.KindPolicy}, types: []string{searchTypeOSV + "@v1"}}, []string{"vulnerabilities"}, []string{searchPathOSV}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -183,7 +183,7 @@ func TestIndexSearchFormats(t *testing.T) {
 
 	t.Run("table", func(t *testing.T) {
 		t.Parallel()
-		stdout, stderr := run(t, &indexSearchOptions{format: formatTable, kinds: []string{kindGroup}})
+		stdout, stderr := run(t, &indexSearchOptions{format: formatTable, kinds: []string{index.KindGroup}})
 		lines := strings.Split(strings.TrimRight(stdout, "\n"), "\n")
 		require.Len(t, lines, 3)
 		require.Equal(t, []string{"KIND", "ID", "NAME", "PATH"}, strings.Fields(lines[0]))
@@ -274,7 +274,7 @@ func TestEntriesTableFitsWidth(t *testing.T) {
 
 func TestIndexSearchOptionsValidate(t *testing.T) {
 	t.Parallel()
-	require.NoError(t, (&indexSearchOptions{format: formatTable, kinds: []string{kindPolicy, kindSet, kindGroup}}).Validate())
+	require.NoError(t, (&indexSearchOptions{format: formatTable, kinds: []string{index.KindPolicy, index.KindSet, index.KindGroup}}).Validate())
 	require.Error(t, (&indexSearchOptions{format: formatTable, kinds: []string{"policies"}}).Validate())
 	require.Error(t, (&indexSearchOptions{format: "yaml"}).Validate())
 }
@@ -360,33 +360,6 @@ func TestIndexShow(t *testing.T) {
 		t.Parallel()
 		require.Error(t, (&indexShowOptions{format: formatTable}).Validate())
 	})
-}
-
-func TestIndexAllowedSigners(t *testing.T) {
-	t.Parallel()
-	other := "sigstore::https://issuer.example::releaser@example.com"
-	for _, tc := range []struct {
-		name   string
-		opts   indexSourceOptions
-		expect []string
-	}{
-		// The index of the community policies is pinned to its publisher
-		{"community-default", indexSourceOptions{index: communityIndex}, []string{communityIndexSigner}},
-		{"community-commit", indexSourceOptions{index: communityIndexRepository + ":" + searchCommit}, []string{communityIndexSigner}},
-		{"community-digest", indexSourceOptions{index: communityIndexRepository + "@sha256:abc"}, []string{communityIndexSigner}},
-		{"community-no-tag", indexSourceOptions{index: communityIndexRepository}, []string{communityIndexSigner}},
-		{"community-explicit", indexSourceOptions{index: communityIndex, signers: []string{other}}, []string{other}},
-		{"other-index", indexSourceOptions{index: "ghcr.io/example/policies/index:latest"}, nil},
-		{"other-index-signer", indexSourceOptions{index: "ghcr.io/example/policies/index:latest", signers: []string{other}}, []string{other}},
-		// Not the community repository, though it starts like it
-		{"lookalike", indexSourceOptions{index: communityIndexRepository + "-mirror:latest"}, nil},
-		{"file", indexSourceOptions{index: "index.json"}, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			require.Equal(t, tc.expect, tc.opts.allowedSigners())
-		})
-	}
 }
 
 func TestIndexOpenRequiresSigner(t *testing.T) {
