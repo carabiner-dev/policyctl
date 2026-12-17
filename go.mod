@@ -14,7 +14,7 @@ require (
 	github.com/policylabs/ampel v1.5.0
 	github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af
 	github.com/policylabs/collector v0.5.0
-	github.com/policylabs/policy v0.7.1-0.20261217005829-98375ede6e74
+	github.com/policylabs/policy v0.7.1-0.20261217011615-7d411899d6c5
 	github.com/policylabs/signer v0.8.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2

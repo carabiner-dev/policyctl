@@ -39,6 +39,11 @@ The available updates are displayed with what changes in each policy, and
 the user is asked to confirm before anything is written. Use --force to
 skip the prompt and apply updates directly.
 
+A policy compiled from a repository is replaced with what the new version
+of its source compiles to. It is left as it is, with an error, when it is
+signed or when it is not what its source compiled to, as it would lose its
+signature or what was edited in it.
+
 A reference that cannot be checked does not keep the others from being
 updated. It is reported and the command exits with an error.
 
@@ -126,7 +131,11 @@ func applyUpdates(cmd *cobra.Command, updates map[string][]*policy.RefUpdate, fo
 
 func reportApplied(out io.Writer, applied map[string][]*policy.RefUpdate) {
 	for _, f := range slices.Sorted(maps.Keys(applied)) {
-		fmt.Fprintf(out, "updated %s (%d reference(s))\n", f, len(applied[f])) //nolint:errcheck // not actionable
+		what := fmt.Sprintf("%d reference(s)", len(applied[f]))
+		if applied[f][0].Compiled {
+			what = "compiled again from its source"
+		}
+		fmt.Fprintf(out, "updated %s (%s)\n", f, what) //nolint:errcheck // not actionable
 	}
 }
 
@@ -166,7 +175,7 @@ func loadPlanFile(path string) (map[string][]*policy.RefUpdate, error) {
 			if err := protojson.Unmarshal(e.New, newRef); err != nil {
 				return nil, fmt.Errorf("decoding new ref %d for %s: %w", i, file, err)
 			}
-			refs = append(refs, &policy.RefUpdate{Old: oldRef, New: newRef, Changes: e.Changes})
+			refs = append(refs, &policy.RefUpdate{Old: oldRef, New: newRef, Compiled: e.Compiled, Changes: e.Changes})
 		}
 		out[file] = refs
 	}

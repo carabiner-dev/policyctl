@@ -513,8 +513,8 @@ github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af h1:tgr2XQ
 github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af/go.mod h1:z5gJ2M2aAkByYxMLqoOIY31KvAOIX+Ys4ZW2HavM3/o=
 github.com/policylabs/collector v0.5.0 h1:cYejhfroFK6Qi4n0z9g2Muk87va1pdqhDbxiAKgd57Y=
 github.com/policylabs/collector v0.5.0/go.mod h1:APMKctXVx82E/tJo8UReNiH4gGc9m8hZyFxyDUy33O4=
-github.com/policylabs/policy v0.7.1-0.20261217005829-98375ede6e74 h1:vsHOu9e/ZClTaziG6ZzbVtQIV6aBxU1yVG6bgrKFBLY=
-github.com/policylabs/policy v0.7.1-0.20261217005829-98375ede6e74/go.mod h1:le7RvfZJ2OPoKy3D/cEGGJQhQzcB14W3riKs/oMoLe4=
+github.com/policylabs/policy v0.7.1-0.20261217011615-7d411899d6c5 h1:4pIxdUElHdY2PN5GEXcaY3iR4O7AQ20kn56aG7Jgyr0=
+github.com/policylabs/policy v0.7.1-0.20261217011615-7d411899d6c5/go.mod h1:le7RvfZJ2OPoKy3D/cEGGJQhQzcB14W3riKs/oMoLe4=
 github.com/policylabs/predicates v0.6.2 h1:UVBszg3Be/ogkgkGGHCTigng18sgUSZvixKtyVuQUtM=
 github.com/policylabs/predicates v0.6.2/go.mod h1:8K8MGQchJXVlVkJxp6p5dwCKkIJDNoXriag835kIjZs=
 github.com/policylabs/signer v0.8.0 h1:UMcteU5AS9qNV393vXPm1B0TEIUzCOVFlBnLST6HWmE=

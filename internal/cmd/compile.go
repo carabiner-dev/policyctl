@@ -8,8 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"os"
+	"strings"
 
 	"github.com/policylabs/policy"
 	"github.com/spf13/cobra"
@@ -42,9 +41,18 @@ func (co *compileOptions) AddFlags(cmd *cobra.Command) {
 func addCompile(parentCmd *cobra.Command) {
 	opts := &compileOptions{}
 	compileCmd := &cobra.Command{
-		Short:             "compiles a policy or policySet to a standalone file",
-		Use:               "compile",
-		Example:           fmt.Sprintf(`%s compile policy.json`, appname),
+		Short: "compiles a policy or policySet to a standalone file",
+		Use:   "compile [flags] <location>",
+		Example: fmt.Sprintf(`  %[1]s compile policy.json
+  %[1]s compile git+https://github.com/policylabs/policies#sbom/sbom-exists.json`, appname),
+		Long: `Compile a policy, policy set or policy group to a standalone file, with
+everything it references in it.
+
+The location is a file, or a file of a git repository by its VCS locator
+(git+https://github.com/org/repo@ref#path). A policy compiled from a
+repository records the commit it was read at, so check-update and update
+can tell when its source has a newer version and compile it again. One
+compiled from a file does not say where it came from.`,
 		SilenceUsage:      false,
 		SilenceErrors:     true,
 		PersistentPreRunE: initLogging,
@@ -66,19 +74,23 @@ func addCompile(parentCmd *cobra.Command) {
 			}
 			cmd.SilenceUsage = true
 
-			// Compile the file into a policy or set
-			set, pcy, grp, err := policy.NewCompiler().CompileFile(opts.policyFile)
+			// Compile the location into a policy, a set or a group
+			compile := policy.NewCompiler().CompileFile
+			if strings.Contains(opts.policyFile, "://") {
+				compile = policy.NewCompiler().CompileLocation
+			}
+			set, pcy, grp, err := compile(opts.policyFile)
 			if err != nil {
 				return err
 			}
 
 			// Marshall the policy to json
-			element, err := marshalStable(policy.PolicyOrSetOrGroup(set, pcy, grp).(proto.Message)) //nolint:errcheck,forcetypeassert
+			element, err := policy.MarshalDocument(policy.PolicyOrSetOrGroup(set, pcy, grp))
 			if err != nil {
-				return fmt.Errorf("marshaling policy data: %w", err)
+				return err
 			}
 
-			var out io.Writer = os.Stdout
+			out := cmd.OutOrStdout()
 			if !opts.sign {
 				if _, err := fmt.Fprintln(out, string(element)); err != nil {
 					return err

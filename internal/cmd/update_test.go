@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,6 +68,7 @@ func groupSource(locations ...string) string {
 func runUpdateCommand(t *testing.T, args ...string) (out, errOut string, err error) {
 	t.Helper()
 	root := &cobra.Command{Use: appname, SilenceUsage: true}
+	addCompile(root)
 	addCheckUpdate(root)
 	addUpdate(root)
 	for _, c := range root.Commands() {
@@ -133,6 +135,50 @@ func TestUpdateCommands(t *testing.T) {
 		got, err := os.ReadFile(path)
 		require.NoError(t, err)
 		require.Equal(t, groupSource(at(last, "set.json"), at(first, "gone.json")), string(got))
+	})
+
+	t.Run("a compiled policy", func(t *testing.T) {
+		t.Parallel()
+		compile := func(commit string) string {
+			out, _, err := runUpdateCommand(t, "compile", at(commit, "set.json"))
+			require.NoError(t, err)
+			return out
+		}
+		path := write(t, compile(first))
+		plan, _, err := runUpdateCommand(t, "check-update", "--format", "json", path)
+		require.NoError(t, err)
+
+		out, _, err := runUpdateCommand(t, "update", "--force", path)
+		require.NoError(t, err)
+		require.Contains(t, out, change)
+		require.Contains(t, out, "compiled again from its source")
+		got, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, compile(last), string(got))
+
+		// The same through a plan.
+		require.NoError(t, os.WriteFile(path, []byte(compile(first)), 0o600))
+		planFile := filepath.Join(t.TempDir(), "plan.json")
+		require.NoError(t, os.WriteFile(planFile, []byte(plan), 0o600))
+		_, _, err = runUpdateCommand(t, "update", "--force", "--from-json", planFile)
+		require.NoError(t, err)
+		got, err = os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, compile(last), string(got))
+	})
+
+	t.Run("an edited compiled policy", func(t *testing.T) {
+		t.Parallel()
+		out, _, err := runUpdateCommand(t, "compile", at(first, "leaf.json"))
+		require.NoError(t, err)
+		edited := strings.Replace(out, "A Leaf", "My Leaf", 1)
+		path := write(t, edited)
+		_, errOut, err := runUpdateCommand(t, "update", "--force", path)
+		require.Error(t, err)
+		require.Contains(t, errOut, "it was edited")
+		got, err := os.ReadFile(path)
+		require.NoError(t, err)
+		require.Equal(t, edited, string(got))
 	})
 
 	t.Run("nothing to update", func(t *testing.T) {

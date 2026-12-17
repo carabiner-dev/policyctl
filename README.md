@@ -16,8 +16,8 @@ go install github.com/carabiner-dev/policyctl@latest
 |---------|---------|
 | `create` | Create skeleton policies and policy sets |
 | `parse` | Parse a policy file and report problems |
-| `compile` | Compile a policy or policy set, resolving remote references, into a standalone file |
-| `check-update` / `update` | Check policy references for newer versions, and update them |
+| `compile` | Compile a policy or policy set, from a file or a repository, into a standalone file with everything it references |
+| `check-update` / `update` | Check policy references and compiled policies for newer versions, and update them |
 | `sign` / `verify` | Sign a policy or policy set, and verify a signed one |
 | `keys` | Tools to work with signing keys |
 | `test` | Run policy tests from a `.ptests.yaml` file |

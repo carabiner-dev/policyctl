@@ -56,6 +56,9 @@ it references counts, and a commit that left the policy as it was does
 not. Every update is reported with the commits and what changed between
 them.
 
+A compiled policy is checked against the source it was compiled from, when
+it was compiled from a repository (see the compile command).
+
 References that cannot be checked are reported too, and the command exits
 with an error after listing the updates of the rest.`,
 		PersistentPreRunE: initLogging,
@@ -137,6 +140,9 @@ type updatePlan struct {
 type planEntry struct {
 	Old json.RawMessage `json:"old"`
 	New json.RawMessage `json:"new"`
+	// Compiled is set when the file is a compiled policy and the references
+	// are to its source.
+	Compiled bool `json:"compiled,omitempty"`
 	// Changes are what changed in the policy between the two versions.
 	Changes []*policy.Change `json:"changes,omitempty"`
 }
@@ -164,7 +170,7 @@ func writeUpdatesJSON(out io.Writer, updates map[string][]*policy.RefUpdate, unc
 			if err != nil {
 				return fmt.Errorf("marshaling new ref for %s: %w", file, err)
 			}
-			entries = append(entries, planEntry{Old: oldRaw, New: newRaw, Changes: r.Changes})
+			entries = append(entries, planEntry{Old: oldRaw, New: newRaw, Compiled: r.Compiled, Changes: r.Changes})
 		}
 		plan.Files[file] = entries
 	}
@@ -211,6 +217,9 @@ func printUpdatesTable(out io.Writer, updates map[string][]*policy.RefUpdate) {
 				padRight(short(refCommit(u.Old)), shortCommitLen),
 				padRight(short(refCommit(u.New)), shortCommitLen),
 			)
+			if u.Compiled {
+				p("|     %s |\n", padRight("the file is compiled from this source", rowWidth-8))
+			}
 			for _, line := range describeUpdate(u) {
 				for j, part := range wrapWords(line, rowWidth-10) {
 					if j > 0 {
