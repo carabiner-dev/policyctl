@@ -6,6 +6,7 @@ require (
 	github.com/TylerBrock/colorjson v0.0.0-20200706003622-8a50f05110d2
 	github.com/carabiner-dev/command v0.3.5
 	github.com/carabiner-dev/termtable v1.1.3
+	github.com/carabiner-dev/vcslocator v0.5.2
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/fatih/color v1.19.0
 	github.com/go-git/go-git/v5 v5.19.4
@@ -13,7 +14,7 @@ require (
 	github.com/policylabs/ampel v1.5.0
 	github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af
 	github.com/policylabs/collector v0.5.0
-	github.com/policylabs/policy v0.7.1-0.20261215011909-8fbbd1493b43
+	github.com/policylabs/policy v0.7.1-0.20261217005829-98375ede6e74
 	github.com/policylabs/signer v0.8.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
@@ -84,7 +85,6 @@ require (
 	github.com/carabiner-dev/sbomfs v0.2.1 // indirect
 	github.com/carabiner-dev/spdx3 v0.1.0 // indirect
 	github.com/carabiner-dev/stash v0.0.0-20261202063920-118130c98527 // indirect
-	github.com/carabiner-dev/vcslocator v0.5.2 // indirect
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
