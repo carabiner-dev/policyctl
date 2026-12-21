@@ -9,13 +9,13 @@ require (
 	github.com/carabiner-dev/vcslocator v0.5.3
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/fatih/color v1.19.0
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/in-toto/attestation v1.2.0
 	github.com/policylabs/ampel v1.5.1-0.20261220024732-b9259fdea216
 	github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af
-	github.com/policylabs/collector v0.5.1-0.20261218040622-bd32a0b07465
-	github.com/policylabs/policy v0.7.1-0.20261219195726-0e80a30ab7f1
-	github.com/policylabs/signer v0.8.1-0.20261219001605-c18a7b08e6e9
+	github.com/policylabs/collector v0.5.1
+	github.com/policylabs/policy v0.7.2-0.20261221192540-dd22f260255c
+	github.com/policylabs/signer v0.8.1
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
@@ -76,8 +76,8 @@ require (
 	github.com/aymerick/douceur v0.2.0 // indirect
 	github.com/blang/semver/v4 v4.0.0 // indirect
 	github.com/carabiner-dev/deadrop v0.0.0-20260228173914-d95e9ea2877d // indirect
-	github.com/carabiner-dev/ghrfs v0.3.9 // indirect
-	github.com/carabiner-dev/github v0.2.4 // indirect
+	github.com/carabiner-dev/ghrfs v0.3.10 // indirect
+	github.com/carabiner-dev/github v0.2.6 // indirect
 	github.com/carabiner-dev/hasher v0.3.0 // indirect
 	github.com/carabiner-dev/jsonl v0.2.2 // indirect
 	github.com/carabiner-dev/openeox v1.0.0 // indirect
@@ -126,15 +126,15 @@ require (
 	github.com/go-openapi/runtime v0.33.5 // indirect
 	github.com/go-openapi/runtime/server-middleware v0.33.5 // indirect
 	github.com/go-openapi/spec v1.0.1 // indirect
-	github.com/go-openapi/strfmt v0.28.0 // indirect
-	github.com/go-openapi/swag/conv v0.30.0 // indirect
+	github.com/go-openapi/strfmt v0.28.1 // indirect
+	github.com/go-openapi/swag/conv v0.31.0 // indirect
 	github.com/go-openapi/swag/fileutils v0.29.2 // indirect
 	github.com/go-openapi/swag/jsonutils v0.29.2 // indirect
 	github.com/go-openapi/swag/loading v0.29.2 // indirect
 	github.com/go-openapi/swag/mangling v0.29.2 // indirect
 	github.com/go-openapi/swag/pools v0.29.2 // indirect
 	github.com/go-openapi/swag/stringutils v0.29.2 // indirect
-	github.com/go-openapi/swag/typeutils v0.30.0 // indirect
+	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.29.2 // indirect
 	github.com/go-openapi/validate v1.0.1 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
@@ -254,8 +254,8 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/exp v0.0.0-20260820142414-ca536658362e // indirect
-	golang.org/x/net v0.64.0 // indirect
-	golang.org/x/oauth2 v0.37.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
+	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

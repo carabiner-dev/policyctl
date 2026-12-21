@@ -135,6 +135,15 @@ those matching an `--exclude` pattern. A material that exists as both
 groups are indexed compiled, so their entries cover the policies they pull
 in.
 
+A directory that has a file named `.noindex` is left out, with those under
+it. It is for the materials that are there for others to reference and not
+for the users of the collection to find, as the groups a policy set is
+assembled from. The set is indexed and still references them:
+
+```console
+touch groups/osps-baseline/.noindex
+```
+
 The directory is expected to be the root of a git repository. The index
 describes the commit checked out: it is written as an in-toto statement
 about that commit (`https://policylabs.dev/ampel/policyindex/v0`) and the
