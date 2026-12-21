@@ -31,6 +31,10 @@ const indexTestPolicy = `{
     ]
 }`
 
+// indexTestPart is the directory the tests index a collection without, or
+// alone.
+const indexTestPart = "preview"
+
 // indexTestCollection writes a collection with one policy in a new
 // directory and, when asked to, commits it to a git repository there with
 // an origin remote. It returns the directory and the commit.
@@ -144,6 +148,33 @@ func TestIndexBuild(t *testing.T) {
 		require.Empty(t, idx.GetEntries())
 	})
 
+	t.Run("only-and-excluded-directories", func(t *testing.T) {
+		t.Parallel()
+		dir, _ := indexTestCollection(t, false)
+		require.NoError(t, os.MkdirAll(filepath.Join(dir, indexTestPart, "vex"), 0o700))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, indexTestPart, "vex", "present.json"), []byte(indexTestPolicy), 0o600))
+
+		paths := func(opts *indexBuildOptions) []string {
+			var stdout, stderr bytes.Buffer
+			opts.bare = true
+			require.NoError(t, runIndexBuild(t.Context(), opts, dir, &stdout, &stderr))
+			idx, _, err := index.Parse(stdout.Bytes())
+			require.NoError(t, err)
+			found := make([]string, 0, len(idx.GetEntries()))
+			for _, e := range idx.GetEntries() {
+				found = append(found, e.GetPath())
+			}
+			return found
+		}
+		require.Equal(t, []string{"preview/vex/present.json", "vex/present.json"}, paths(&indexBuildOptions{}))
+		require.Equal(t, []string{"vex/present.json"}, paths(&indexBuildOptions{exclude: []string{indexTestPart + "/"}}))
+		require.Equal(t, []string{"preview/vex/present.json"}, paths(&indexBuildOptions{only: []string{indexTestPart}}))
+
+		var stdout, stderr bytes.Buffer
+		err := runIndexBuild(t.Context(), &indexBuildOptions{bare: true, only: []string{"nowhere"}}, dir, &stdout, &stderr)
+		require.ErrorContains(t, err, "nowhere")
+	})
+
 	t.Run("not-a-repository", func(t *testing.T) {
 		t.Parallel()
 		dir, _ := indexTestCollection(t, false)
@@ -182,6 +213,12 @@ func TestIndexBuildOptionsValidate(t *testing.T) {
 	require.NoError(t, (&indexBuildOptions{sign: true, push: testPushRepo}).Validate())
 	require.Error(t, (&indexBuildOptions{sign: true, bare: true}).Validate())
 	require.Error(t, (&indexBuildOptions{push: testPushRepo + "@sha256:abc"}).Validate())
+
+	// The index of a part is pushed under a tag of its own, never under
+	// those of the index of the whole collection
+	require.NoError(t, (&indexBuildOptions{only: []string{indexTestPart}}).Validate())
+	require.NoError(t, (&indexBuildOptions{only: []string{indexTestPart}, push: testPushRepo + ":" + indexTestPart}).Validate())
+	require.ErrorContains(t, (&indexBuildOptions{only: []string{indexTestPart}, push: testPushRepo}).Validate(), "tag")
 }
 
 func TestSplitPushReference(t *testing.T) {

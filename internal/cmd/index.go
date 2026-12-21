@@ -24,6 +24,7 @@ type indexBuildOptions struct {
 	outputFile string
 	push       string
 	repoURL    string
+	only       []string
 	exclude    []string
 	sign       bool
 	bare       bool
@@ -35,8 +36,14 @@ func (o *indexBuildOptions) Validate() error {
 		errs = append(errs, errors.New("--sign and --bare cannot be used together: only a statement can be signed"))
 	}
 	if o.push != "" {
-		if _, _, err := splitPushReference(o.push); err != nil {
+		_, tag, err := splitPushReference(o.push)
+		if err != nil {
 			errs = append(errs, err)
+		}
+		// Without a tag the index goes under the commit and latest,
+		// which are those of the index of the whole collection.
+		if err == nil && tag == "" && len(o.only) > 0 {
+			errs = append(errs, errors.New("--only needs --push to name a tag: the index of a part of the collection is not to take the place of the index of all of it"))
 		}
 	}
 	return errors.Join(errs...)
@@ -53,7 +60,10 @@ func (o *indexBuildOptions) AddFlags(cmd *cobra.Command) {
 		&o.repoURL, "repo-url", "", "URL of the repository of the collection (default: the origin remote)",
 	)
 	cmd.Flags().StringArrayVar(
-		&o.exclude, "exclude", nil, "pattern of files to leave out, relative to the collection root (repeatable)",
+		&o.only, "only", nil, "directory or file to limit the index to, relative to the collection root (repeatable)",
+	)
+	cmd.Flags().StringArrayVar(
+		&o.exclude, "exclude", nil, "pattern of files to leave out, relative to the collection root. One that ends in a slash is of directories, left out with all there is under them (repeatable)",
 	)
 	cmd.Flags().BoolVar(
 		&o.sign, "sign", false, "sign the index with sigstore",
@@ -92,6 +102,13 @@ testdata or starting with a dot or an underscore and those matching an
 --exclude pattern. When a material exists as both NAME.hjson and NAME.json
 only the .json file is indexed.
 
+An --exclude pattern that ends in a slash is of directories: those it
+matches are left out with all there is under them. With --only the index is
+limited to the directories or files named, and nothing outside of them is
+read. It is still an index of the collection: the paths of its entries are
+relative to the root, and what they reference outside of it is named. Pushed,
+it needs a tag of its own.
+
 A directory that has a file named .noindex is left out with those under
 it, whatever the file holds. It is for the materials that are there for
 others to reference and not for the users of the collection to find, as
@@ -113,7 +130,11 @@ with.
   %[1]s index build -o index.json
 
   # Sign the index and push it to a registry
-  %[1]s index build --sign --push ghcr.io/org/policies/index`, appname),
+  %[1]s index build --sign --push ghcr.io/org/policies/index
+
+  # Two indexes of one collection: all but a directory, and that directory
+  %[1]s index build --exclude preview/ --sign --push ghcr.io/org/policies/index
+  %[1]s index build --only preview --sign --push ghcr.io/org/policies/index:preview`, appname),
 		Args:              cobra.MaximumNArgs(1),
 		SilenceErrors:     true,
 		PersistentPreRunE: initLogging,
@@ -162,7 +183,7 @@ func runIndexBuild(ctx context.Context, opts *indexBuildOptions, dir string, std
 		}
 	}
 
-	builderOpts := []index.OptFn{index.WithExclude(opts.exclude...)}
+	builderOpts := []index.OptFn{index.WithOnly(opts.only...), index.WithExclude(opts.exclude...)}
 	if rev != nil {
 		builderOpts = append(builderOpts, index.WithSource(rev.Source()), index.WithDate(rev.Date))
 	}

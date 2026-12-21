@@ -135,6 +135,22 @@ those matching an `--exclude` pattern. A material that exists as both
 groups are indexed compiled, so their entries cover the policies they pull
 in.
 
+An `--exclude` pattern that ends in a slash is of directories: those it
+matches are left out with all there is under them. `--only` limits the index
+to the directories or files it names, and nothing outside of them is read.
+Together they give two indexes of one collection, as that of what is to come
+next to that of what is there:
+
+```console
+policyctl index build --exclude preview/ --sign --push ghcr.io/org/policies/index
+policyctl index build --only preview --sign --push ghcr.io/org/policies/index:preview
+```
+
+An index of a part is still one of the collection: the paths of its entries
+are relative to the root, and what they reference outside of the part is
+named. Pushed, it needs a tag of its own, so that it does not take the place
+of the index of the whole collection under `latest`.
+
 A directory that has a file named `.noindex` is left out, with those under
 it. It is for the materials that are there for others to reference and not
 for the users of the collection to find, as the groups a policy set is
