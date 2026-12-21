@@ -126,6 +126,24 @@ func TestIndexBuild(t *testing.T) {
 		require.Empty(t, idx.GetEntries())
 	})
 
+	t.Run("noindex", func(t *testing.T) {
+		t.Parallel()
+		dir, _ := indexTestCollection(t, false)
+		var stdout, stderr bytes.Buffer
+		require.NoError(t, runIndexBuild(t.Context(), &indexBuildOptions{bare: true}, dir, &stdout, &stderr))
+		idx, _, err := index.Parse(stdout.Bytes())
+		require.NoError(t, err)
+		require.Len(t, idx.GetEntries(), 1)
+
+		// The directory is left out once it has the file
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "vex", index.NoIndexFile), nil, 0o600))
+		stdout.Reset()
+		require.NoError(t, runIndexBuild(t.Context(), &indexBuildOptions{bare: true}, dir, &stdout, &stderr))
+		idx, _, err = index.Parse(stdout.Bytes())
+		require.NoError(t, err)
+		require.Empty(t, idx.GetEntries())
+	})
+
 	t.Run("not-a-repository", func(t *testing.T) {
 		t.Parallel()
 		dir, _ := indexTestCollection(t, false)

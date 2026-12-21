@@ -92,6 +92,12 @@ testdata or starting with a dot or an underscore and those matching an
 --exclude pattern. When a material exists as both NAME.hjson and NAME.json
 only the .json file is indexed.
 
+A directory that has a file named .noindex is left out with those under
+it, whatever the file holds. It is for the materials that are there for
+others to reference and not for the users of the collection to find, as
+the groups a policy set is assembled from: the set is indexed, and still
+references them.
+
 The directory is expected to be the root of a git repository. The index
 describes the commit checked out: it is written as an in-toto statement
 about it, and the location of each material is pinned to it. Outside of a
