@@ -9,7 +9,7 @@ require (
 	github.com/carabiner-dev/vcslocator v0.5.3
 	github.com/charmbracelet/glamour v1.0.1
 	github.com/fatih/color v1.19.0
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/in-toto/attestation v1.2.0
 	github.com/policylabs/ampel v1.5.1-0.20261220024732-b9259fdea216
 	github.com/policylabs/attestation v0.3.2-0.20261211003600-09477f96d2af
@@ -19,7 +19,7 @@ require (
 	github.com/sirupsen/logrus v1.10.2
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	golang.org/x/mod v0.44.0
 	golang.org/x/term v0.49.0
 	google.golang.org/protobuf v1.36.12
